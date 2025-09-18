@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>My Brand - QR Generator</title>
+    <title>My Brand - Scanner</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
@@ -32,18 +32,6 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
         
-        .input-field {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
-        }
-        
-        .input-field:focus {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: #6366f1;
-            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
-        }
-        
         .btn-primary {
             background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
             transition: all 0.3s ease;
@@ -62,30 +50,69 @@
             to { opacity: 1; transform: translateY(0); }
         }
         
-        .qr-container {
-            background: white;
+        .scanner-wrapper {
+            position: relative;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+        
+        .scanner-container {
+            position: relative;
+            width: 280px;
+            height: 280px;
             border-radius: 16px;
-            padding: 20px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            aspect-ratio: 1/1;
         }
         
-        .loading-spinner {
-            border: 3px solid rgba(255, 255, 255, 0.1);
-            border-radius: 50%;
-            border-top: 3px solid #6366f1;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
+        .scanner-frame {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 3px solid #10b981;
+            border-radius: 16px;
+            box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            pointer-events: none;
         }
         
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+        .scanner-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #10b981, transparent);
+            animation: scanLine 2s linear infinite;
+            z-index: 11;
+            pointer-events: none;
+        }
+        
+        @keyframes scanLine {
+            0% { top: 0; }
+            100% { top: calc(100% - 3px); }
         }
         
         .original-badge {
             background: linear-gradient(135deg, #10b981 0%, #059669 100%);
             box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+        
+        .fake-badge {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+        }
+        
+        .product-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
         }
         
         .pulse-animation {
@@ -109,124 +136,72 @@
                 </div>
                 <div>
                     <h1 class="text-xl font-bold">StarvaSainth</h1>
-                    <p class="text-xs text-white/70">QR Generator</p>
+                    <p class="text-xs text-white/70">QR Scanner</p>
                 </div>
             </div>
-            <button onclick="showSettings()" class="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center">
-                <i class="fas fa-cog"></i>
+            <button onclick="goBack()" class="w-10 h-10 bg-white/10 rounded-lg flex items-center justify-center">
+                <i class="fas fa-arrow-left"></i>
             </button>
         </div>
     </header>
 
     <!-- Main Content -->
     <main class="px-4 py-6 pb-20">
-        <!-- Telegram Settings -->
-        <div id="telegramSettings" class="hidden glass-effect rounded-2xl p-4 mb-6 fade-in">
-            <h3 class="font-semibold mb-3 flex items-center">
-                <i class="fab fa-telegram mr-2 text-blue-400"></i>
-                Telegram Settings
-            </h3>
-            <div class="space-y-3">
-                <div>
-                    <label class="text-xs text-gray-400">Bot Token</label>
-                    <input type="password" id="botToken" 
-                        class="input-field w-full px-3 py-2 rounded-lg text-sm"
-                        placeholder="1234567890:ABCdefGHIjklMNOpqrsTUVwxyz">
+        <!-- Scanner Section -->
+        <div id="scannerSection" class="glass-effect rounded-2xl p-4 mb-6">
+            <h2 class="text-lg font-semibold mb-4 text-center">Pindai QR Code</h2>
+            <p class="text-sm text-gray-400 text-center mb-4">Arahkan kamera ke QR Code untuk memindai</p>
+            
+            <div class="scanner-wrapper">
+                <div class="scanner-container">
+                    <div id="qr-reader"></div>
+                    <div class="scanner-frame">
+                        <div class="scanner-line"></div>
+                    </div>
                 </div>
-                <div>
-                    <label class="text-xs text-gray-400">Chat ID</label>
-                    <input type="text" id="chatId" 
-                        class="input-field w-full px-3 py-2 rounded-lg text-sm"
-                        placeholder="-1001234567890">
-                </div>
-                <button onclick="saveTelegramSettings()" 
-                    class="btn-primary w-full py-2 rounded-lg text-sm font-medium">
-                    Simpan Pengaturan
+            </div>
+            
+            <div class="flex justify-center space-x-4">
+                <button onclick="stopScanning()" id="stopButton" 
+                    class="bg-gray-700 py-2 px-6 rounded-lg font-medium flex items-center">
+                    <i class="fas fa-stop mr-2"></i>
+                    Berhenti
                 </button>
+            </div>
+            
+            <div class="mt-4 text-center">
+                <button onclick="uploadQR()" 
+                    class="text-indigo-400 text-sm flex items-center justify-center mx-auto">
+                    <i class="fas fa-upload mr-2"></i>
+                    Upload QR Code dari Galeri
+                </button>
+                <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleFileUpload(event)">
             </div>
         </div>
 
-        <!-- Product Form -->
-        <div class="glass-effect rounded-2xl p-4 mb-6">
-            <h2 class="text-lg font-semibold mb-4">Detail Produk</h2>
-            <form id="productForm" class="space-y-4">
-                <div>
-                    <label class="text-xs text-gray-400">Nama Produk</label>
-                    <input type="text" id="productName" required
-                        class="input-field w-full px-3 py-2 rounded-lg"
-                        placeholder="Masukkan nama produk">
-                </div>
-                
-                <div>
-                    <label class="text-xs text-gray-400">SKU / Kode Produk</label>
-                    <input type="text" id="productSKU" required
-                        class="input-field w-full px-3 py-2 rounded-lg"
-                        placeholder="SKU-12345">
-                </div>
-                
-                <div>
-                    <label class="text-xs text-gray-400">Batch Number</label>
-                    <input type="text" id="batchNumber" required
-                        class="input-field w-full px-3 py-2 rounded-lg"
-                        placeholder="BATCH-001">
-                </div>
-                
-                <div>
-                    <label class="text-xs text-gray-400">Tanggal Produksi</label>
-                    <input type="date" id="productionDate" required
-                        class="input-field w-full px-3 py-2 rounded-lg">
-                </div>
-                
-                <div>
-                    <label class="text-xs text-gray-400">Deskripsi (Opsional)</label>
-                    <textarea id="description" rows="2"
-                        class="input-field w-full px-3 py-2 rounded-lg resize-none"
-                        placeholder="Deskripsi produk..."></textarea>
-                </div>
-                
-                <button type="submit" 
-                    class="btn-primary w-full py-3 rounded-lg font-medium flex items-center justify-center">
-                    <i class="fas fa-magic mr-2"></i>
-                    Generate QR Code
-                </button>
-            </form>
-        </div>
-
-        <!-- QR Code Result -->
-        <div id="qrResult" class="hidden glass-effect rounded-2xl p-4 fade-in">
+        <!-- Result Section -->
+        <div id="resultSection" class="hidden glass-effect rounded-2xl p-4 fade-in">
             <div class="flex items-center justify-center mb-4">
-                <div class="original-badge px-4 py-2 rounded-full text-sm font-medium flex items-center pulse-animation">
-                    <i class="fas fa-check-circle mr-2"></i>
-                    <span>Original Produk</span>
+                <div id="verificationBadge" class="px-4 py-2 rounded-full text-sm font-medium flex items-center pulse-animation">
+                    <i id="verificationIcon" class="mr-2"></i>
+                    <span id="verificationText"></span>
                 </div>
             </div>
             
-            <h3 class="text-lg font-semibold mb-4 text-center">QR Code Produk</h3>
-            <div id="qrCodeContainer" class="flex justify-center mb-4">
-                <div class="qr-container">
-                    <div id="qrcode"></div>
-                </div>
+            <div id="productDetails" class="space-y-4">
+                <!-- Product details will be inserted here -->
             </div>
             
-            <div id="productInfo" class="mb-4 text-sm text-gray-300">
-                <!-- Product info will be inserted here -->
-            </div>
-            
-            <div class="space-y-3">
-                <button onclick="downloadQR()" 
-                    class="w-full py-3 bg-green-600 rounded-lg font-medium flex items-center justify-center">
-                    <i class="fas fa-download mr-2"></i>
-                    Download QR Code
-                </button>
-                <button onclick="shareQR()" 
-                    class="w-full py-3 bg-blue-600 rounded-lg font-medium flex items-center justify-center">
-                    <i class="fas fa-share mr-2"></i>
-                    Share QR Code
-                </button>
-                <button onclick="resetForm()" 
-                    class="w-full py-3 bg-gray-700 rounded-lg font-medium flex items-center justify-center">
+            <div class="mt-6 space-y-3">
+                <button onclick="scanAnother()" 
+                    class="btn-primary w-full py-3 rounded-lg font-medium flex items-center justify-center">
                     <i class="fas fa-redo mr-2"></i>
-                    Buat QR Baru
+                    Pindai QR Lain
+                </button>
+                <button onclick="viewHistory()" 
+                    class="w-full py-3 bg-gray-700 rounded-lg font-medium flex items-center justify-center">
+                    <i class="fas fa-history mr-2"></i>
+                    Lihat Riwayat
                 </button>
             </div>
         </div>
@@ -234,7 +209,7 @@
         <!-- Loading State -->
         <div id="loadingState" class="hidden glass-effect rounded-2xl p-8 text-center">
             <div class="loading-spinner mx-auto mb-4"></div>
-            <p class="text-sm text-gray-400">Mengirim data ke Telegram...</p>
+            <p class="text-sm text-gray-400">Memverifikasi QR Code...</p>
         </div>
     </main>
 
@@ -242,15 +217,15 @@
     <nav class="fixed bottom-0 left-0 right-0 glass-effect border-t border-white/10">
         <div class="max-w-[480px] mx-auto px-4 py-2">
             <div class="flex justify-around">
-                <button class="flex flex-col items-center py-2 px-4 text-indigo-400">
+                <button onclick="window.open('index.html', '_blank')" class="flex flex-col items-center py-2 px-4 text-gray-400">
                     <i class="fas fa-qrcode text-xl mb-1"></i>
                     <span class="text-xs">Generator</span>
                 </button>
-                <button onclick="window.open('scanner.html', '_blank')" class="flex flex-col items-center py-2 px-4 text-gray-400">
+                <button class="flex flex-col items-center py-2 px-4 text-indigo-400">
                     <i class="fas fa-camera text-xl mb-1"></i>
                     <span class="text-xs">Scanner</span>
                 </button>
-                <button onclick="showHistory()" class="flex flex-col items-center py-2 px-4 text-gray-400">
+                <button onclick="window.open('history.html', '_blank')" class="flex flex-col items-center py-2 px-4 text-gray-400">
                     <i class="fas fa-history text-xl mb-1"></i>
                     <span class="text-xs">Riwayat</span>
                 </button>
@@ -259,213 +234,233 @@
     </nav>
 
     <script>
-        // Telegram API settings
-        let telegramSettings = JSON.parse(localStorage.getItem('telegram_settings')) || {};
-        let currentProduct = null;
-
+        let html5QrcodeScanner = null;
+        let isScanning = false;
+        
         // Initialize
         document.addEventListener('DOMContentLoaded', function() {
-            document.getElementById('productionDate').valueAsDate = new Date();
-            loadTelegramSettings();
+            // Check camera permissions and start scanning
+            checkCameraPermission();
+            startScanning();
         });
-
-        // Show/Hide Settings
-        function showSettings() {
-            const settings = document.getElementById('telegramSettings');
-            settings.classList.toggle('hidden');
-        }
-
-        // Save Telegram Settings
-        function saveTelegramSettings() {
-            const botToken = document.getElementById('botToken').value;
-            const chatId = document.getElementById('chatId').value;
-            
-            if (!botToken || !chatId) {
-                showNotification('Mohon lengkapi Bot Token dan Chat ID', 'error');
+        
+        function checkCameraPermission() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showNotification('Kamera tidak tersedia di perangkat ini', 'error');
                 return;
             }
-            
-            telegramSettings = { botToken, chatId };
-            localStorage.setItem('telegram_settings', JSON.stringify(telegramSettings));
-            showNotification('Pengaturan Telegram tersimpan', 'success');
-            showSettings();
         }
-
-        function loadTelegramSettings() {
-            if (telegramSettings.botToken) {
-                document.getElementById('botToken').value = telegramSettings.botToken;
-            }
-            if (telegramSettings.chatId) {
-                document.getElementById('chatId').value = telegramSettings.chatId;
-            }
+        
+        function startScanning() {
+            if (isScanning) return;
+            
+            document.getElementById('stopButton').classList.remove('hidden');
+            document.getElementById('resultSection').classList.add('hidden');
+            
+            html5QrcodeScanner = new Html5Qrcode("qr-reader");
+            
+            html5QrcodeScanner.start(
+                { facingMode: "environment" },
+                {
+                    fps: 10,
+                    qrbox: { width: 280, height: 280 }
+                },
+                (decodedText, decodedResult) => {
+                    // QR Code scanned successfully
+                    stopScanning();
+                    processQRCode(decodedText);
+                },
+                (errorMessage) => {
+                    // Handle scan error silently
+                }
+            ).catch(err => {
+                console.error(`Unable to start scanning, error: ${err}`);
+                showNotification('Gagal mengakses kamera', 'error');
+                document.getElementById('stopButton').classList.add('hidden');
+            });
+            
+            isScanning = true;
         }
-
-        // Generate QR Code
-        document.getElementById('productForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
+        
+        function stopScanning() {
+            if (!isScanning || !html5QrcodeScanner) return;
             
-            if (!telegramSettings.botToken || !telegramSettings.chatId) {
-                showNotification('Mohon atur pengaturan Telegram terlebih dahulu', 'error');
-                showSettings();
-                return;
-            }
+            html5QrcodeScanner.stop().then(() => {
+                isScanning = false;
+                document.getElementById('stopButton').classList.add('hidden');
+            }).catch(err => {
+                console.error(`Unable to stop scanning, error: ${err}`);
+            });
+        }
+        
+        function uploadQR() {
+            document.getElementById('fileInput').click();
+        }
+        
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
             
-            const product = {
-                id: Date.now(),
-                name: document.getElementById('productName').value,
-                sku: document.getElementById('productSKU').value,
-                batch: document.getElementById('batchNumber').value,
-                productionDate: document.getElementById('productionDate').value,
-                description: document.getElementById('description').value,
-                verificationCode: generateVerificationCode(),
-                createdAt: new Date().toISOString()
-            };
+            html5QrcodeScanner = new Html5Qrcode("qr-reader");
             
-            // Show loading
+            html5QrcodeScanner.scanFile(file, true)
+                .then(decodedText => {
+                    processQRCode(decodedText);
+                })
+                .catch(err => {
+                    console.error(`Error scanning file: ${err}`);
+                    showNotification('Gagal memindai QR Code dari gambar', 'error');
+                });
+        }
+        
+        function processQRCode(decodedText) {
             document.getElementById('loadingState').classList.remove('hidden');
-            document.getElementById('qrResult').classList.add('hidden');
+            document.getElementById('scannerSection').classList.add('hidden');
             
             try {
-                // Send to Telegram
-                await sendToTelegram(product);
+                // Parse QR code data
+                const qrData = JSON.parse(decodedText);
                 
-                // Generate QR Code
-                currentProduct = product;
-                generateQRCode(product);
+                // Validate QR data structure
+                if (!qrData.id || !qrData.verificationCode) {
+                    throw new Error('Invalid QR code format');
+                }
                 
-                // Show product info
-                showProductInfo(product);
+                // Get product data from local storage
+                const products = JSON.parse(localStorage.getItem('brandguard_products')) || [];
+                const product = products.find(p => p.id == qrData.id && p.verificationCode === qrData.verificationCode);
                 
-                // Save to local storage
-                saveToLocalStorage(product);
+                setTimeout(() => {
+                    document.getElementById('loadingState').classList.add('hidden');
+                    
+                    if (product) {
+                        // Valid product
+                        showProductDetails(product, true);
+                        saveToHistory(product, true);
+                    } else {
+                        // Invalid product
+                        showInvalidQR();
+                        saveToHistory({ id: qrData.id, verificationCode: qrData.verificationCode }, false);
+                    }
+                }, 1500); // Simulate processing time
                 
-                // Show result
-                document.getElementById('loadingState').classList.add('hidden');
-                document.getElementById('qrResult').classList.remove('hidden');
-                
-                showNotification('QR Code berhasil dibuat!', 'success');
             } catch (error) {
+                console.error('Error processing QR code:', error);
                 document.getElementById('loadingState').classList.add('hidden');
-                showNotification('Gagal mengirim data ke Telegram', 'error');
-                console.error('Telegram error:', error);
-            }
-        });
-
-        function generateVerificationCode() {
-            return 'BG-' + Math.random().toString(36).substr(2, 9).toUpperCase();
-        }
-
-        async function sendToTelegram(product) {
-            const message = `
-📦 *PRODUK BARU TERDAFTAR*
-
-*Nama:* ${product.name}
-*SKU:* ${product.sku}
-*Batch:* ${product.batch}
-*Tanggal Produksi:* ${new Date(product.productionDate).toLocaleDateString('id-ID')}
-*Kode Verifikasi:* ${product.verificationCode}
-
-*Deskripsi:* ${product.description || '-'}
-
-*Dibuat pada:* ${new Date(product.createdAt).toLocaleString('id-ID')}
-            `.trim();
-            
-            const url = `https://api.telegram.org/bot${telegramSettings.botToken}/sendMessage`;
-            const formData = new FormData();
-            formData.append('chat_id', telegramSettings.chatId);
-            formData.append('text', message);
-            formData.append('parse_mode', 'Markdown');
-            
-            const response = await fetch(url, {
-                method: 'POST',
-                body: formData
-            });
-            
-            if (!response.ok) {
-                throw new Error('Telegram API error');
+                showInvalidQR();
+                saveToHistory({ decodedText }, false);
             }
         }
-
-        function generateQRCode(product) {
-            const qrContainer = document.getElementById('qrcode');
-            qrContainer.innerHTML = '';
+        
+        function showProductDetails(product, isValid) {
+            const resultSection = document.getElementById('resultSection');
+            const verificationBadge = document.getElementById('verificationBadge');
+            const verificationIcon = document.getElementById('verificationIcon');
+            const verificationText = document.getElementById('verificationText');
+            const productDetails = document.getElementById('productDetails');
             
-            const qrData = JSON.stringify({
-                id: product.id,
-                verificationCode: product.verificationCode
-            });
+            // Set verification badge
+            if (isValid) {
+                verificationBadge.className = 'original-badge px-4 py-2 rounded-full text-sm font-medium flex items-center pulse-animation';
+                verificationIcon.className = 'fas fa-check-circle mr-2';
+                verificationText.textContent = 'Original Produk';
+            } else {
+                verificationBadge.className = 'fake-badge px-4 py-2 rounded-full text-sm font-medium flex items-center pulse-animation';
+                verificationIcon.className = 'fas fa-times-circle mr-2';
+                verificationText.textContent = 'Fake Produk';
+            }
             
-            new QRCode(qrContainer, {
-                text: qrData,
-                width: 200,
-                height: 200,
-                colorDark: "#1e1b4b",
-                colorLight: "#ffffff",
-                correctLevel: QRCode.CorrectLevel.H
-            });
-        }
-
-        function showProductInfo(product) {
-            const productInfo = document.getElementById('productInfo');
-            productInfo.innerHTML = `
-                <div class="glass-effect rounded-lg p-3">
-                    <div class="flex justify-between items-center mb-1">
-                        <span class="text-gray-400">Nama Produk:</span>
-                        <span class="font-medium">${product.name}</span>
+            // Set product details
+            productDetails.innerHTML = `
+                <div class="product-card">
+                    <div class="flex justify-between items-center pb-2 border-b border-white/10">
+                        <span class="text-gray-400">Nama Produk</span>
+                        <span class="font-medium">${product.name || '-'}</span>
                     </div>
-                    <div class="flex justify-between items-center mb-1">
-                        <span class="text-gray-400">SKU:</span>
-                        <span class="font-medium">${product.sku}</span>
+                    <div class="flex justify-between items-center pb-2 border-b border-white/10">
+                        <span class="text-gray-400">SKU</span>
+                        <span class="font-medium">${product.sku || '-'}</span>
                     </div>
-                    <div class="flex justify-between items-center">
-                        <span class="text-gray-400">Kode Verifikasi:</span>
-                        <span class="font-medium">${product.verificationCode}</span>
+                    <div class="flex justify-between items-center pb-2 border-b border-white/10">
+                        <span class="text-gray-400">Batch Number</span>
+                        <span class="font-medium">${product.batch || '-'}</span>
                     </div>
+                    <div class="flex justify-between items-center pb-2 border-b border-white/10">
+                        <span class="text-gray-400">Tanggal Produksi</span>
+                        <span class="font-medium">${product.productionDate ? new Date(product.productionDate).toLocaleDateString('id-ID') : '-'}</span>
+                    </div>
+                    <div class="flex justify-between items-center pb-2 border-b border-white/10">
+                        <span class="text-gray-400">Kode Verifikasi</span>
+                        <span class="font-medium">${product.verificationCode || '-'}</span>
+                    </div>
+                    ${product.description ? `
+                    <div class="pt-2">
+                        <span class="text-gray-400 block mb-1">Deskripsi</span>
+                        <p class="text-sm">${product.description}</p>
+                    </div>
+                    ` : ''}
                 </div>
             `;
+            
+            resultSection.classList.remove('hidden');
         }
-
-        function saveToLocalStorage(product) {
-            let products = JSON.parse(localStorage.getItem('brandguard_products')) || [];
-            products.unshift(product);
-            localStorage.setItem('brandguard_products', JSON.stringify(products));
+        
+        function showInvalidQR() {
+            const resultSection = document.getElementById('resultSection');
+            const verificationBadge = document.getElementById('verificationBadge');
+            const verificationIcon = document.getElementById('verificationIcon');
+            const verificationText = document.getElementById('verificationText');
+            const productDetails = document.getElementById('productDetails');
+            
+            // Set verification badge
+            verificationBadge.className = 'fake-badge px-4 py-2 rounded-full text-sm font-medium flex items-center pulse-animation';
+            verificationIcon.className = 'fas fa-times-circle mr-2';
+            verificationText.textContent = 'Fake Produk';
+            
+            // Set error message
+            productDetails.innerHTML = `
+                <div class="text-center py-4">
+                    <i class="fas fa-exclamation-triangle text-yellow-500 text-4xl mb-3"></i>
+                    <p class="text-gray-300">QR Code yang dipindai tidak valid atau tidak terdaftar dalam sistem.</p>
+                    <p class="text-sm text-gray-400 mt-2">Produk ini bukan produk asli dari StarvaSainth.</p>
+                </div>
+            `;
+            
+            resultSection.classList.remove('hidden');
         }
-
-        function downloadQR() {
-            const canvas = document.querySelector('#qrcode canvas');
-            const link = document.createElement('a');
-            link.download = `qrcode-${currentProduct.sku}.png`;
-            link.href = canvas.toDataURL();
-            link.click();
+        
+        function scanAnother() {
+            document.getElementById('resultSection').classList.add('hidden');
+            document.getElementById('scannerSection').classList.remove('hidden');
+            startScanning();
         }
-
-        function shareQR() {
-            if (navigator.share) {
-                const canvas = document.querySelector('#qrcode canvas');
-                canvas.toBlob(blob => {
-                    const file = new File([blob], `qrcode-${currentProduct.sku}.png`, { type: 'image/png' });
-                    navigator.share({
-                        title: `QR Code ${currentProduct.name}`,
-                        text: `QR Code untuk produk ${currentProduct.name}`,
-                        files: [file]
-                    }).catch(err => console.log('Error sharing:', err));
-                });
-            } else {
-                showNotification('Fitur share tidak tersedia di browser ini', 'error');
-            }
-        }
-
-        function resetForm() {
-            document.getElementById('productForm').reset();
-            document.getElementById('productionDate').valueAsDate = new Date();
-            document.getElementById('qrResult').classList.add('hidden');
-            currentProduct = null;
-        }
-
-        function showHistory() {
+        
+        function viewHistory() {
             window.location.href = 'history.html';
         }
-
+        
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+        
+        function saveToHistory(data, isValid) {
+            let history = JSON.parse(localStorage.getItem('brandguard_scan_history')) || [];
+            
+            history.unshift({
+                id: Date.now(),
+                data: data,
+                isValid: isValid,
+                scannedAt: new Date().toISOString()
+            });
+            
+            // Keep only last 50 items
+            if (history.length > 50) {
+                history = history.slice(0, 50);
+            }
+            
+            localStorage.setItem('brandguard_scan_history', JSON.stringify(history));
+        }
+        
         function showNotification(message, type = 'info') {
             const notification = document.createElement('div');
             notification.className = `fixed top-20 left-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 fade-in`;
@@ -492,6 +487,25 @@
                 setTimeout(() => notification.remove(), 300);
             }, 3000);
         }
+        
+        // Loading spinner style
+        const style = document.createElement('style');
+        style.textContent = `
+            .loading-spinner {
+                border: 3px solid rgba(255, 255, 255, 0.1);
+                border-radius: 50%;
+                border-top: 3px solid #6366f1;
+                width: 40px;
+                height: 40px;
+                animation: spin 1s linear infinite;
+            }
+            
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+        `;
+        document.head.appendChild(style);
     </script>
 </body>
-  </html>
+</html>
