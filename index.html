@@ -124,6 +124,13 @@
             50% { transform: scale(1.05); }
             100% { transform: scale(1); }
         }
+        
+        .debug-info {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 4px;
+            word-break: break-all;
+        }
     </style>
 </head>
 <body class="text-white">
@@ -192,6 +199,11 @@
                 <!-- Product details will be inserted here -->
             </div>
             
+            <div class="mt-4 mb-4">
+                <p class="text-xs text-gray-400 mb-1">Scanned QR Data (untuk debugging):</p>
+                <div id="scannedDataDebug" class="debug-info"></div>
+            </div>
+            
             <div class="mt-6 space-y-3">
                 <button onclick="scanAnother()" 
                     class="btn-primary w-full py-3 rounded-lg font-medium flex items-center justify-center">
@@ -242,6 +254,10 @@
             // Check camera permissions and start scanning
             checkCameraPermission();
             startScanning();
+            
+            // Debug: log existing products
+            const products = JSON.parse(localStorage.getItem('brandguard_products')) || [];
+            console.log('Existing products in storage:', products);
         });
         
         function checkCameraPermission() {
@@ -314,21 +330,37 @@
         }
         
         function processQRCode(decodedText) {
+            console.log('Scanned QR Code text:', decodedText);
+            
             document.getElementById('loadingState').classList.remove('hidden');
             document.getElementById('scannerSection').classList.add('hidden');
             
             try {
                 // Parse QR code data
                 const qrData = JSON.parse(decodedText);
+                console.log('Parsed QR data:', qrData);
                 
-                // Validate QR data structure
+                // Display for debugging
+                document.getElementById('scannedDataDebug').textContent = decodedText;
+                
+                // Validate QR data structure - check for required fields
                 if (!qrData.id || !qrData.verificationCode) {
+                    console.error('Invalid QR code format - missing required fields');
                     throw new Error('Invalid QR code format');
                 }
                 
                 // Get product data from local storage
                 const products = JSON.parse(localStorage.getItem('brandguard_products')) || [];
-                const product = products.find(p => p.id == qrData.id && p.verificationCode === qrData.verificationCode);
+                console.log('Products from storage:', products);
+                
+                // Find product by both id and verification code
+                const product = products.find(p => {
+                    console.log('Checking product:', p);
+                    console.log('Comparing:', p.id, '==', qrData.id, 'and', p.verificationCode, '==', qrData.verificationCode);
+                    return p.id == qrData.id && p.verificationCode === qrData.verificationCode;
+                });
+                
+                console.log('Found product:', product);
                 
                 setTimeout(() => {
                     document.getElementById('loadingState').classList.add('hidden');
@@ -460,7 +492,7 @@
             
             localStorage.setItem('brandguard_scan_history', JSON.stringify(history));
         }
-        
+    
         function showNotification(message, type = 'info') {
             const notification = document.createElement('div');
             notification.className = `fixed top-20 left-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 fade-in`;
